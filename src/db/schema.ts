@@ -9,7 +9,7 @@ import {
 
 export const categories = pgTable("categories", {
   id: serial("id").primaryKey(),
-  name: text("name").notNull(),
+  name: text("name").notNull().unique(),
   color: text("color").notNull(),
   icon: text("icon").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),

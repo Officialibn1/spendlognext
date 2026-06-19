@@ -15,6 +15,13 @@
       "when": 1781885240405,
       "tag": "0001_warm_grey_gargoyle",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1781889749374,
+      "tag": "0002_tiresome_sage",
+      "breakpoints": true
     }
   ]
 }
