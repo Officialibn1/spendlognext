@@ -1,10 +1,16 @@
-'use client';
+"use client";
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, Dot,
-} from 'recharts';
-import { useSettings } from '@/context/SettingsContext';
-import { formatCurrency, formatCompact } from '@/utils/formatCurrency';
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Dot,
+} from "recharts";
+import { useSettings } from "@/context/SettingsContext";
+import { formatCurrency, formatCompact } from "@/utils/formatCurrency";
 
 function CustomTooltip({ active, payload, label, currency }) {
   if (!active || !payload?.length) return null;
@@ -21,34 +27,43 @@ function CustomTooltip({ active, payload, label, currency }) {
 export default function AreaTrendChart({ data }) {
   const { currency } = useSettings();
 
-  if (!data.length) return (
-    <div className="h-36 flex items-center justify-center text-slate-500 text-sm">
-      No data for this period
-    </div>
-  );
+  if (!data.length)
+    return (
+      <div className="h-36 flex items-center justify-center text-slate-500 text-sm">
+        No data for this period
+      </div>
+    );
 
   return (
-    <div className="h-40">
+    <div className="h-60">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+        <AreaChart
+          data={data}
+          margin={{ top: 10, right: 4, left: -20, bottom: 0 }}
+        >
           <defs>
             <linearGradient id="emeraldGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="#10B981" stopOpacity={0.25} />
               <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" vertical={false} />
+          <CartesianGrid
+            strokeDasharray="3 3"
+            stroke="#1E293B"
+            vertical={false}
+          />
           <XAxis
             dataKey="label"
-            tick={{ fill: '#94A3B8', fontSize: 10 }}
+            tick={{ fill: "#94A3B8", fontSize: 10 }}
             axisLine={false}
             tickLine={false}
           />
           <YAxis
-            tick={{ fill: '#94A3B8', fontSize: 10 }}
+            tick={{ fill: "#94A3B8", fontSize: 10 }}
             axisLine={false}
             tickLine={false}
-            tickFormatter={v => formatCompact(v, currency)}
+            tickFormatter={(v) => formatCompact(v, currency)}
+            domain={[0, (max) => Math.ceil(max * 1.15)]}
           />
           <Tooltip content={<CustomTooltip currency={currency} />} />
           <Area
@@ -57,8 +72,13 @@ export default function AreaTrendChart({ data }) {
             stroke="#10B981"
             strokeWidth={2}
             fill="url(#emeraldGrad)"
-            dot={{ r: 3, fill: '#10B981', strokeWidth: 0 }}
-            activeDot={{ r: 5, fill: '#10B981', stroke: '#0F172A', strokeWidth: 2 }}
+            dot={{ r: 3, fill: "#10B981", strokeWidth: 0 }}
+            activeDot={{
+              r: 5,
+              fill: "#10B981",
+              stroke: "#0F172A",
+              strokeWidth: 2,
+            }}
           />
         </AreaChart>
       </ResponsiveContainer>

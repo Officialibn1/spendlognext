@@ -1,45 +1,69 @@
-import { getDb } from '@/db/db';
+import type { Category } from "@/db/schema";
+import { CategoryFormSchema } from "@/lib/formSchemas";
+import { parseErrorMessage } from "@/lib/utils";
 
-export async function getCategories() {
-  const db = getDb();
-  return db.categories.orderBy('name').toArray();
-}
-
-export async function getCategoryById(id) {
-  const db = getDb();
-  return db.categories.get(id);
-}
-
-export async function addCategory(data) {
-  const db = getDb();
-  const now = new Date().toISOString();
-  return db.categories.add({ ...data, createdAt: now });
-}
-
-export async function updateCategory(id, data) {
-  const db = getDb();
-  return db.categories.update(id, data);
-}
-
-export async function deleteCategory(id) {
-  const db = getDb();
-  return db.categories.delete(id);
-}
-
-export async function getCategoriesWithTotals(startDate, endDate) {
-  const { getExpenses } = await import('./expenseService');
-  const [categories, expenses] = await Promise.all([
-    getCategories(),
-    getExpenses({ startDate, endDate }),
-  ]);
-
-  const totals = {};
-  for (const e of expenses) {
-    totals[e.categoryId] = (totals[e.categoryId] || 0) + e.amount;
+export async function getCategories(): Promise<Category[]> {
+  const res = await fetch("/api/categories");
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to fetch categories"));
   }
+  return res.json();
+}
 
-  return categories.map(cat => ({
-    ...cat,
-    total: totals[cat.id] || 0,
-  }));
+export async function getCategoryById(id: number): Promise<Category> {
+  const res = await fetch(`/api/categories/${id}`);
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to fetch category"));
+  }
+  return res.json();
+}
+
+export async function addCategory(data: CategoryFormSchema): Promise<Category> {
+  const res = await fetch("/api/categories", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to create category"));
+  }
+  return res.json();
+}
+
+export async function updateCategory(
+  id: number,
+  data: Partial<CategoryFormSchema>,
+): Promise<Category> {
+  const res = await fetch(`/api/categories/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to update category"));
+  }
+  return res.json();
+}
+
+export async function deleteCategory(id: number): Promise<void> {
+  const res = await fetch(`/api/categories/${id}`, { method: "DELETE" });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to delete category"));
+  }
+}
+
+export async function getCategoriesWithTotals(
+  startDate: string,
+  endDate: string,
+) {
+  const res = await fetch(
+    `/api/categories/with-totals?startDate=${startDate}&endDate=${endDate}`,
+  );
+  if (!res.ok) {
+    throw new Error(
+      await parseErrorMessage(res, "Failed to fetch categories with totals"),
+    );
+  }
+  return res.json();
 }

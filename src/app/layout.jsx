@@ -2,6 +2,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 import BottomNav from "@/components/layout/BottomNav";
+import { Toaster } from "@/components/ui/sonner";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -44,9 +45,10 @@ export default function RootLayout({ children }) {
       <body className="bg-[#0F172A] text-slate-50 font-sans antialiased">
         <Providers>
           <div className="flex justify-center min-h-screen">
-            <div className="w-full max-w-[430px] relative">
-              <main className="pb-24 px-4">{children}</main>
+            <div className="w-full max-w-107.5 relative">
+              <main className="pb-24 ">{children}</main>
               <BottomNav />
+              <Toaster />
             </div>
           </div>
         </Providers>

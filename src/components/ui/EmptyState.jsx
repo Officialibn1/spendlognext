@@ -1,10 +1,10 @@
-import { PiggyBank } from 'lucide-react';
+import { PiggyBank } from "lucide-react";
 
 export default function EmptyState({
   icon: Icon = PiggyBank,
-  title = 'Nothing here yet',
-  description = 'Add your first entry to get started.',
-  action,
+  title = "Nothing here yet",
+  description = "Add your first entry to get started.",
+  action = null,
 }) {
   return (
     <div className="flex flex-col items-center justify-center py-16 px-6 text-center">

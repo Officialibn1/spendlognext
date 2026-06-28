@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight, TrendingUp, Receipt } from "lucide-react";
 import AppHeader from "@/components/layout/AppHeader";
@@ -13,95 +13,62 @@ import { formatCurrency } from "@/utils/formatCurrency";
 import {
   currentMonthRange,
   last7DaysRange,
-  getDayLabel,
   toISODate,
 } from "@/utils/dateHelpers";
-import { format, parseISO, subDays } from "date-fns";
+import { format, subDays } from "date-fns";
+import { useGetCategories } from "@/utils/hooks/useCategories";
+import { useExpenses } from "@/utils/hooks/useExpenses";
+import { useCategoryTotals, useDailyTotals } from "@/utils/hooks/useAnalytics";
+import type { Expense } from "@/db/schema";
 
 export default function HomePage() {
   const { currency } = useSettings();
-  const [loading, setLoading] = useState(true);
-  const [monthTotal, setMonthTotal] = useState(0);
-  const [weekTotal, setWeekTotal] = useState(0);
-  const [txCount, setTxCount] = useState(0);
-  const [donutData, setDonutData] = useState([]);
-  const [trendData, setTrendData] = useState([]);
-  const [recentExpenses, setRecentExpenses] = useState([]);
-  const [categories, setCategories] = useState({});
-  const [editExpense, setEditExpense] = useState(null);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [editExpense, setEditExpense] = useState<Expense | null>(null);
 
-  useEffect(() => {
-    async function load() {
-      setLoading(true);
-      try {
-        const { getExpenses, getDailyTotals, getCategoryTotals } =
-          await import("@/services/expenseService");
-        const { getCategoriesWithTotals, getCategories } =
-          await import("@/services/categoryService");
-        const { seedDefaultCategories } = await import("@/db/seed");
-        await seedDefaultCategories();
+  const { startDate: ms, endDate: me } = currentMonthRange();
+  const { startDate: ws, endDate: we } = last7DaysRange();
 
-        const { startDate: ms, endDate: me } = currentMonthRange();
-        const { startDate: ws, endDate: we } = last7DaysRange();
+  const { categories: allCats, loading: catsLoading } = useGetCategories();
+  const { expenses: monthExpenses, loading: monthLoading } = useExpenses(
+    ms,
+    me,
+  );
+  const { data: catTotals, isLoading: totalsLoading } = useCategoryTotals(
+    ms,
+    me,
+  );
+  const { data: dailyTotals, isLoading: dailyLoading } = useDailyTotals(ws, we);
 
-        const [allCats, monthExpenses, weekExpenses, catTotals] =
-          await Promise.all([
-            getCategories(),
-            getExpenses({ startDate: ms, endDate: me }),
-            getExpenses({ startDate: ws, endDate: we }),
-            getCategoryTotals(ms, me),
-          ]);
+  const loading = catsLoading || monthLoading || totalsLoading || dailyLoading;
 
-        const catMap = Object.fromEntries(allCats.map((c) => [c.id, c]));
-        setCategories(catMap);
+  const catMap = Object.fromEntries(allCats.map((c) => [c.id, c]));
 
-        const total = monthExpenses.reduce((s, e) => s + e.amount, 0);
-        const wTotal = weekExpenses.reduce((s, e) => s + e.amount, 0);
-        setMonthTotal(total);
-        setWeekTotal(wTotal);
-        setTxCount(monthExpenses.length);
+  const monthTotal = monthExpenses.reduce((s, e) => s + Number(e.amount), 0);
+  const txCount = monthExpenses.length;
 
-        const donut = catTotals
-          .map((ct) => {
-            const cat = catMap[ct.categoryId];
-            if (!cat) return null;
-            return { name: cat.name, value: ct.total, color: cat.color };
-          })
-          .filter(Boolean)
-          .sort((a, b) => b.value - a.value);
-        setDonutData(donut);
+  const weekTotal = monthExpenses
+    .filter((e) => e.date >= ws && e.date <= we)
+    .reduce((s, e) => s + Number(e.amount), 0);
 
-        const last7 = Array.from({ length: 7 }, (_, i) => {
-          const d = subDays(new Date(), 6 - i);
-          const iso = toISODate(d);
-          return { date: iso, label: format(d, "EEE"), total: 0 };
-        });
-        const dailyMap = {};
-        for (const e of weekExpenses) {
-          const day = e.date.slice(0, 10);
-          dailyMap[day] = (dailyMap[day] || 0) + e.amount;
-        }
-        last7.forEach((d) => {
-          d.total = dailyMap[d.date] || 0;
-        });
-        setTrendData(last7);
+  const donutData = (catTotals ?? [])
+    .map((ct) => {
+      const cat = catMap[ct.categoryId];
+      if (!cat) return null;
+      return { name: cat.name, value: ct.total, color: cat.color };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b!.value - a!.value);
 
-        const recent = [...monthExpenses]
-          .sort((a, b) => b.createdAt?.localeCompare(a.createdAt || "") || 0)
-          .slice(0, 5);
-        setRecentExpenses(recent);
-      } finally {
-        setLoading(false);
-      }
-    }
-    load();
-  }, [refreshKey]);
+  const dailyMap = Object.fromEntries(
+    (dailyTotals ?? []).map((d) => [d.date, d.total]),
+  );
+  const trendData = Array.from({ length: 7 }, (_, i) => {
+    const d = subDays(new Date(), 6 - i);
+    const iso = toISODate(d);
+    return { date: iso, label: format(d, "EEE"), total: dailyMap[iso] || 0 };
+  });
 
-  function onSaved() {
-    setRefreshKey((k) => k + 1);
-    setEditExpense(null);
-  }
+  const recentExpenses = [...monthExpenses].slice(0, 5);
 
   return (
     <div>
@@ -142,7 +109,7 @@ export default function HomePage() {
                 Category Breakdown
               </h2>
               {donutData.length > 0 ? (
-                <DonutChart data={donutData} />
+                <DonutChart data={donutData as any} />
               ) : (
                 <EmptyState
                   icon={Receipt}
@@ -182,7 +149,7 @@ export default function HomePage() {
               ) : (
                 <div className="space-y-3">
                   {recentExpenses.map((exp) => {
-                    const cat = categories[exp.categoryId];
+                    const cat = catMap[exp.categoryId];
                     return (
                       <button
                         key={exp.id}
@@ -223,7 +190,6 @@ export default function HomePage() {
         isOpen={Boolean(editExpense)}
         onClose={() => setEditExpense(null)}
         expense={editExpense}
-        onSaved={onSaved}
       />
     </div>
   );

@@ -11,29 +11,13 @@ import { useToast } from "@/utils/hooks/useToast";
 import { formatCurrency } from "@/utils/formatCurrency";
 import { currentMonthRange } from "@/utils/dateHelpers";
 import * as Icons from "lucide-react";
-
-const ICON_MAP = {
-  UtensilsCrossed: Icons.UtensilsCrossed,
-  Car: Icons.Car,
-  ShoppingBag: Icons.ShoppingBag,
-  Zap: Icons.Zap,
-  Heart: Icons.Heart,
-  Tv: Icons.Tv,
-  Coffee: Icons.Coffee,
-  Plane: Icons.Plane,
-  Home: Icons.Home,
-  Gamepad2: Icons.Gamepad2,
-  BookOpen: Icons.BookOpen,
-  Dumbbell: Icons.Dumbbell,
-  Music: Icons.Music,
-  Camera: Icons.Camera,
-  Gift: Icons.Gift,
-  Globe: Icons.Globe,
-  Briefcase: Icons.Briefcase,
-  Baby: Icons.Baby,
-  PawPrint: Icons.PawPrint,
-  Wrench: Icons.Wrench,
-};
+import {
+  useCategoriesWithTotals,
+  useDeleteCategory,
+  useGetCategories,
+} from "@/utils/hooks/useCategories";
+import { Category } from "@/db/schema";
+import { ICON_MAP } from "@/lib/utils";
 
 function CatIcon({ name, size = 18, color = "currentColor" }) {
   const Comp = ICON_MAP[name] || Icons.Tag;
@@ -43,35 +27,25 @@ function CatIcon({ name, size = 18, color = "currentColor" }) {
 export default function CategoriesPage() {
   const { currency } = useSettings();
   const { success, error } = useToast();
-  const [loading, setLoading] = useState(true);
-  const [categories, setCategories] = useState([]);
+  const { startDate, endDate } = currentMonthRange();
   const [formOpen, setFormOpen] = useState(false);
-  const [editCat, setEditCat] = useState(null);
-  const [deleteCat, setDeleteCat] = useState(null);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [editCat, setEditCat] = useState<Category | null>(null);
+  const [deleteCat, setDeleteCat] = useState<Category | null>(null);
 
-  useEffect(() => {
-    setLoading(true);
-    const { startDate, endDate } = currentMonthRange();
-    import("@/services/categoryService")
-      .then((m) => m.getCategoriesWithTotals(startDate, endDate))
-      .then(setCategories)
-      .finally(() => setLoading(false));
-  }, [refreshKey]);
+  const { data: categories, loading } = useCategoriesWithTotals(
+    startDate,
+    endDate,
+  );
 
-  async function handleDelete(cat) {
+  const deleteCategory = useDeleteCategory();
+  async function handleDelete(cat: Category) {
     try {
-      const { deleteCategory } = await import("@/services/categoryService");
-      await deleteCategory(cat.id);
+      await deleteCategory.mutateAsync(cat.id);
       success(`"${cat.name}" deleted`);
-      setRefreshKey((k) => k + 1);
+      setDeleteCat(null);
     } catch {
       error("Failed to delete category");
     }
-  }
-
-  function onSaved() {
-    setRefreshKey((k) => k + 1);
   }
 
   return (
@@ -154,7 +128,6 @@ export default function CategoriesPage() {
           setEditCat(null);
         }}
         category={editCat}
-        onSaved={onSaved}
       />
 
       <ConfirmDialog

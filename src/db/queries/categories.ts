@@ -1,7 +1,7 @@
 import { db } from "@/db";
-import { categories } from "@/db/schema";
+import { categories, expenses } from "@/db/schema";
 import type { NewCategory } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gte, lte, sql } from "drizzle-orm";
 
 export async function findAllCategories() {
   return await db.select().from(categories);
@@ -21,6 +21,42 @@ export async function getCategoryByName(name: string) {
     .from(categories)
     .where(sql`LOWER(${categories.name}) = LOWER(${name})`);
   return category;
+}
+
+export async function getCategoriesWithTotals(
+  startDate: string,
+  endDate: string,
+) {
+  const result = await db
+    .select({
+      id: categories.id,
+      name: categories.name,
+      color: categories.color,
+      icon: categories.icon,
+      createdAt: categories.createdAt,
+      updatedAt: categories.updatedAt,
+      total: sql<number>`COALESCE(SUM(${expenses.amount}), 0)`.as("total"),
+    })
+    .from(categories)
+    .leftJoin(
+      expenses,
+      and(
+        eq(expenses.categoryId, categories.id),
+        gte(expenses.date, startDate),
+        lte(expenses.date, endDate),
+      ),
+    )
+    .groupBy(
+      categories.id,
+      categories.name,
+      categories.color,
+      categories.icon,
+      categories.createdAt,
+      categories.updatedAt,
+    )
+    .orderBy(categories.name);
+
+  return result.map((row) => ({ ...row, total: Number(row.total) }));
 }
 
 export async function createCategory(data: NewCategory) {

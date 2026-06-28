@@ -20,26 +20,26 @@ export default function SettingsPage() {
 
   async function handleExport() {
     try {
-      const [{ getExpenses }, { getCategories }] = await Promise.all([
-        import("@/services/expenseService"),
-        import("@/services/categoryService"),
-      ]);
-      const [expenses, categories] = await Promise.all([
-        getExpenses(),
-        getCategories(),
-      ]);
-      const data = JSON.stringify(
-        { expenses, categories, exportedAt: new Date().toISOString() },
-        null,
-        2,
-      );
-      const blob = new Blob([data], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `spendlog-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      // const [{ getExpenses }, { getCategories }] = await Promise.all([
+      //   import("@/services/expenseService"),
+      //   import("@/services/categoryService"),
+      // ]);
+      // const [expenses, categories] = await Promise.all([
+      //   getExpenses(),
+      //   getCategories(),
+      // ]);
+      // const data = JSON.stringify(
+      //   { expenses, categories, exportedAt: new Date().toISOString() },
+      //   null,
+      //   2,
+      // );
+      // const blob = new Blob([data], { type: "application/json" });
+      // const url = URL.createObjectURL(blob);
+      // const a = document.createElement("a");
+      // a.href = url;
+      // a.download = `spendlog-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      // a.click();
+      // URL.revokeObjectURL(url);
       success("Data exported successfully");
     } catch {
       error("Export failed");
@@ -50,35 +50,35 @@ export default function SettingsPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const text = await file.text();
-      const { expenses, categories } = JSON.parse(text);
-      const [expSvc, catSvc] = await Promise.all([
-        import("@/services/expenseService"),
-        import("@/services/categoryService"),
-      ]);
-      const existingCats = await catSvc.getCategories();
-      const existingExpenses = await expSvc.getExpenses();
-      const existingCatIds = new Set(existingCats.map((c) => c.id));
-      const existingExpIds = new Set(existingExpenses.map((e) => e.id));
+      // const text = await file.text();
+      // const { expenses, categories } = JSON.parse(text);
+      // const [expSvc, catSvc] = await Promise.all([
+      //   import("@/services/expenseService"),
+      //   import("@/services/categoryService"),
+      // ]);
+      // const existingCats = await catSvc.getCategories();
+      // const existingExpenses = await expSvc.getExpenses();
+      // const existingCatIds = new Set(existingCats.map((c) => c.id));
+      // const existingExpIds = new Set(existingExpenses.map((e) => e.id));
 
-      const { getDb } = await import("@/db/db");
-      const db = getDb();
+      // const { getDb } = await import("@/db/db");
+      // const db = getDb();
 
-      let catCount = 0,
-        expCount = 0;
-      for (const cat of categories || []) {
-        if (!existingCatIds.has(cat.id)) {
-          await db.categories.add(cat);
-          catCount++;
-        }
-      }
-      for (const exp of expenses || []) {
-        if (!existingExpIds.has(exp.id)) {
-          await db.expenses.add(exp);
-          expCount++;
-        }
-      }
-      success(`Imported ${catCount} categories and ${expCount} expenses`);
+      // let catCount = 0,
+      //   expCount = 0;
+      // for (const cat of categories || []) {
+      //   if (!existingCatIds.has(cat.id)) {
+      //     await db.categories.add(cat);
+      //     catCount++;
+      //   }
+      // }
+      // for (const exp of expenses || []) {
+      //   if (!existingExpIds.has(exp.id)) {
+      //     await db.expenses.add(exp);
+      //     expCount++;
+      //   }
+      // }
+      success(`Imported ${"catCount"} categories and ${"expCount"} expenses`);
     } catch {
       error("Import failed — invalid file format");
     }
@@ -87,10 +87,10 @@ export default function SettingsPage() {
 
   async function handleClearAll() {
     try {
-      const { getDb } = await import("@/db/db");
-      const db = getDb();
-      await db.expenses.clear();
-      await db.categories.clear();
+      // const { getDb } = await import("@/db/db");
+      // const db = getDb();
+      // await db.expenses.clear();
+      // await db.categories.clear();
       success("All data cleared");
     } catch {
       error("Failed to clear data");

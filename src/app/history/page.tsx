@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { ChevronDown, ChevronUp, Clock } from "lucide-react";
 import AppHeader from "@/components/layout/AppHeader";
 import EmptyState from "@/components/ui/EmptyState";
@@ -16,6 +16,9 @@ import {
   last7DaysRange,
   todayISO,
 } from "@/utils/dateHelpers";
+import { useGetCategories } from "@/utils/hooks/useCategories";
+import { useExpenses, useDeleteExpense } from "@/utils/hooks/useExpenses";
+import type { Expense } from "@/db/schema";
 
 const RANGES = [
   { label: "Today", key: "today" },
@@ -30,14 +33,10 @@ export default function HistoryPage() {
   const [activeRange, setActiveRange] = useState("month");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [groups, setGroups] = useState([]);
-  const [catMap, setCatMap] = useState({});
-  const [expanded, setExpanded] = useState({});
-  const [selectedExpense, setSelectedExpense] = useState(null);
-  const [editExpense, setEditExpense] = useState(null);
-  const [deleteId, setDeleteId] = useState(null);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
+  const [editExpense, setEditExpense] = useState<Expense | null>(null);
+  const [deleteId, setDeleteId] = useState<number | null>(null);
 
   function getRange() {
     switch (activeRange) {
@@ -54,56 +53,48 @@ export default function HistoryPage() {
     }
   }
 
-  useEffect(() => {
-    const { startDate, endDate } = getRange();
-    if (!startDate || !endDate) return;
-    setLoading(true);
-    Promise.all([
-      import("@/services/expenseService").then((m) =>
-        m.getExpenses({ startDate, endDate }),
-      ),
-      import("@/services/categoryService").then((m) => m.getCategories()),
-    ])
-      .then(([expenses, cats]) => {
-        const map = Object.fromEntries(cats.map((c) => [c.id, c]));
-        setCatMap(map);
+  const { startDate, endDate } = getRange();
 
-        const byDay = {};
-        for (const e of expenses) {
-          const day = e.date.slice(0, 10);
-          if (!byDay[day]) byDay[day] = [];
-          byDay[day].push(e);
-        }
+  const { categories: cats, loading: catsLoading } = useGetCategories();
+  const { expenses, loading: expensesLoading } = useExpenses(
+    startDate,
+    endDate,
+  );
+  const deleteExpense = useDeleteExpense();
 
-        const g = Object.entries(byDay)
-          .sort((a, b) => b[0].localeCompare(a[0]))
-          .map(([date, items]) => {
-            const dayTotal = items.reduce((s, e) => s + e.amount, 0);
-            const byCat = {};
-            for (const e of items) {
-              if (!byCat[e.categoryId]) byCat[e.categoryId] = 0;
-              byCat[e.categoryId] += e.amount;
-            }
-            return { date, items, dayTotal, byCat };
-          });
-        setGroups(g);
-      })
-      .finally(() => setLoading(false));
-  }, [activeRange, customStart, customEnd, refreshKey]);
+  const loading = catsLoading || expensesLoading;
+  const catMap = Object.fromEntries(cats.map((c) => [c.id, c]));
 
-  async function handleDelete(id) {
-    try {
-      const { deleteExpense } = await import("@/services/expenseService");
-      await deleteExpense(id);
-      success("Expense deleted");
-      setRefreshKey((k) => k + 1);
-    } catch {
-      error("Failed to delete expense");
-    }
+  // Group expenses by day, and within each day by category
+  const byDay: Record<string, Expense[]> = {};
+  for (const e of expenses) {
+    const day = e.date.slice(0, 10);
+    if (!byDay[day]) byDay[day] = [];
+    byDay[day].push(e);
   }
 
-  const range = getRange();
+  const groups = Object.entries(byDay)
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([date, items]) => {
+      const dayTotal = items.reduce((s, e) => s + Number(e.amount), 0);
+      const byCat: Record<number, number> = {};
+      for (const e of items) {
+        byCat[e.categoryId] = (byCat[e.categoryId] || 0) + Number(e.amount);
+      }
+      return { date, items, dayTotal, byCat };
+    });
+
   const totalInRange = groups.reduce((s, g) => s + g.dayTotal, 0);
+
+  async function handleDelete(id: number) {
+    try {
+      await deleteExpense.mutateAsync(id);
+      success("Expense deleted");
+      setDeleteId(null);
+    } catch (err) {
+      error(err instanceof Error ? err.message : "Failed to delete expense");
+    }
+  }
 
   return (
     <div>
@@ -115,11 +106,7 @@ export default function HistoryPage() {
               key={r.key}
               onClick={() => setActiveRange(r.key)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all border shrink-0
-                ${
-                  activeRange === r.key
-                    ? "bg-emerald-500 border-emerald-500 text-white"
-                    : "border-slate-600 text-slate-400 hover:border-slate-500"
-                }`}
+                ${activeRange === r.key ? "bg-emerald-500 border-emerald-500 text-white" : "border-slate-600 text-slate-400 hover:border-slate-500"}`}
             >
               {r.label}
             </button>
@@ -132,15 +119,13 @@ export default function HistoryPage() {
               type="date"
               value={customStart}
               onChange={(e) => setCustomStart(e.target.value)}
-              className="flex-1 bg-[#1E293B] border border-slate-600 rounded-xl px-3 py-2 text-xs text-slate-200
-                focus:outline-none focus:border-emerald-500"
+              className="flex-1 bg-[#1E293B] border border-slate-600 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
             />
             <input
               type="date"
               value={customEnd}
               onChange={(e) => setCustomEnd(e.target.value)}
-              className="flex-1 bg-[#1E293B] border border-slate-600 rounded-xl px-3 py-2 text-xs text-slate-200
-                focus:outline-none focus:border-emerald-500"
+              className="flex-1 bg-[#1E293B] border border-slate-600 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
             />
           </div>
         )}
@@ -196,7 +181,7 @@ export default function HistoryPage() {
                   {isExpanded && (
                     <div className="border-t border-slate-700/50 px-3 py-1">
                       {Object.entries(byCat).map(([catId, catTotal]) => {
-                        const cat = catMap[catId];
+                        const cat = catMap[Number(catId)];
                         return (
                           <div
                             key={catId}
@@ -225,7 +210,8 @@ export default function HistoryPage() {
                     {items
                       .sort(
                         (a, b) =>
-                          b.createdAt?.localeCompare(a.createdAt || "") || 0,
+                          (b.createdAt ? new Date(b.createdAt).getTime() : 0) -
+                          (a.createdAt ? new Date(a.createdAt).getTime() : 0),
                       )
                       .map((exp) => {
                         const cat = catMap[exp.categoryId];
@@ -300,8 +286,7 @@ export default function HistoryPage() {
                 setEditExpense(selectedExpense);
                 setSelectedExpense(null);
               }}
-              className="w-full py-3 rounded-xl bg-[#0F172A] text-slate-200 text-sm font-medium
-                hover:bg-slate-700 transition-colors"
+              className="w-full py-3 rounded-xl bg-[#0F172A] text-slate-200 text-sm font-medium hover:bg-slate-700 transition-colors"
             >
               Edit Expense
             </button>
@@ -310,8 +295,7 @@ export default function HistoryPage() {
                 setDeleteId(selectedExpense.id);
                 setSelectedExpense(null);
               }}
-              className="w-full py-3 rounded-xl bg-rose-500/10 text-rose-400 text-sm font-medium
-                hover:bg-rose-500/20 transition-colors border border-rose-500/20"
+              className="w-full py-3 rounded-xl bg-rose-500/10 text-rose-400 text-sm font-medium hover:bg-rose-500/20 transition-colors border border-rose-500/20"
             >
               Delete Expense
             </button>
@@ -323,16 +307,12 @@ export default function HistoryPage() {
         isOpen={Boolean(editExpense)}
         onClose={() => setEditExpense(null)}
         expense={editExpense}
-        onSaved={() => {
-          setRefreshKey((k) => k + 1);
-          setEditExpense(null);
-        }}
       />
 
       <ConfirmDialog
         isOpen={Boolean(deleteId)}
         onClose={() => setDeleteId(null)}
-        onConfirm={() => handleDelete(deleteId)}
+        onConfirm={() => deleteId && handleDelete(deleteId)}
         title="Delete expense?"
         message="This expense will be permanently removed."
         confirmLabel="Delete"

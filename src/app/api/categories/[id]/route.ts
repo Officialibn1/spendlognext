@@ -6,8 +6,7 @@ import {
   getCategoryByName,
 } from "@/db/queries/categories";
 import { NewCategory } from "@/db/schema";
-
-type APIParams = { params: { id: string } };
+import { APIParams } from "@/types";
 
 export async function PATCH(request: Request, { params }: APIParams) {
   try {
